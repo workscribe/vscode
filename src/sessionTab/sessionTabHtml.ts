@@ -1,7 +1,7 @@
 // The Workscribe tab's HTML. Pure: the state in, a full page out.
 //
 // Summaries are written by the agent skill or by hand, so everything from the CLI is escaped, and the only markup is
-// what renderSummary builds from a known shape (## headings, - bullets, `code`). The page runs no scripts; its
+// what renderSummary builds from a known shape (## and ### headings, the part labels the CLI makes, - bullets, `code`). The page runs no scripts; its
 // links are command links VS Code allows by name (see sessionTab.ts).
 import path from 'node:path'
 import {
@@ -14,6 +14,7 @@ import {
 } from '../cli/context'
 import { BINARY_PATH_SETTING, MANAGE_TRUST_COMMAND, OPEN_SETTINGS_COMMAND } from '../constants'
 import { formatSessionDuration, formatSessionSpan } from '../shared/sessionTime'
+import { classifyStoryLine } from '../shared/storyLines'
 import type { CliState } from './sessionTabController'
 
 /** What the tab shows: why it can't ask the CLI yet (any CLI state but ready), or what it found. */
@@ -42,7 +43,10 @@ function renderInlineMarkup(text: string): string {
   return escapeHtml(text).replace(/`([^`]+)`/g, '<code>$1</code>')
 }
 
-/** A summary as HTML: `## ` headings, `- ` bullets (grouped into lists), any other line as a paragraph. */
+/**
+ * A summary as HTML: `## ` headings, `### ` branch lines as sub-headings, a part label (`Claude Code (7e40d9):`, `You:`) as
+ * a bold line, `- ` bullets (grouped into lists), any other line as a paragraph.
+ */
 export function renderSummary(summary: string): string {
   const html: string[] = []
   let listOpen = false
@@ -51,16 +55,18 @@ export function renderSummary(summary: string): string {
     listOpen = false
   }
   for (const rawLine of summary.split('\n')) {
-    const line = rawLine.trim()
-    if (line.startsWith('- ')) {
+    const line = classifyStoryLine(rawLine)
+    if (line.kind === 'bullet') {
       if (!listOpen) html.push('<ul>')
       listOpen = true
-      html.push(`<li>${renderInlineMarkup(line.slice(2))}</li>`)
+      html.push(`<li>${renderInlineMarkup(line.text)}</li>`)
       continue
     }
     closeList()
-    if (line.startsWith('## ')) html.push(`<h3>${renderInlineMarkup(line.slice(3))}</h3>`)
-    else if (line) html.push(`<p>${renderInlineMarkup(line)}</p>`)
+    if (line.kind === 'heading') html.push(`<h3>${renderInlineMarkup(line.text)}</h3>`)
+    else if (line.kind === 'branch') html.push(`<h4>${renderInlineMarkup(line.text)}</h4>`)
+    else if (line.kind === 'label') html.push(`<p class="part"><strong>${renderInlineMarkup(line.text)}</strong></p>`)
+    else if (line.kind === 'text') html.push(`<p>${renderInlineMarkup(line.text)}</p>`)
   }
   closeList()
   return html.join('\n')
@@ -209,6 +215,8 @@ body { color: var(--vscode-foreground); background: var(--vscode-panel-backgroun
   font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); padding: 0 12px 12px; line-height: 1.5; }
 h2 { font-size: 1.15em; margin: 12px 0 2px; }
 h3 { font-size: 1em; margin: 12px 0 4px; }
+h4 { font-size: 1em; margin: 10px 0 2px; color: var(--vscode-descriptionForeground); }
+.part { margin: 6px 0 0; }
 .facts, .subtitle, .message { color: var(--vscode-descriptionForeground); margin: 2px 0; }
 .message { margin-top: 12px; }
 ul { margin: 4px 0; padding-left: 20px; }
