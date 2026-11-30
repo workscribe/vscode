@@ -11,10 +11,15 @@ import {
 } from '../cli/context'
 import { RECAP_TOOLTIP_MAX_CHARS, SHOW_SESSION_COMMAND } from '../constants'
 import { formatDayAndTime } from '../shared/sessionTime'
+import { classifyStoryLine, type StoryLine } from '../shared/storyLines'
 
 const MAX_TOOLTIP_COMMITS = 3
 const MAX_EXCERPT_BULLETS = 3
 const MAX_TOOLTIP_ALONGSIDE = 3
+// Between the project and the branch in the title of the session excerpt
+const TITLE_SEPARATOR = ' \u00b7 '
+// Two trailing spaces: a markdown line break, so the line after the title doesn't run into it
+const LINE_BREAK = '  '
 // Everything markdown could read as formatting or a link; the backslash goes first so it isn't escaped twice
 const MARKDOWN_SPECIAL = /[\\`*_{}[\]()#+\-.!|<>&~]/g
 
@@ -35,21 +40,53 @@ export function accessibilityLabel(session: Pick<SessionContext, 'timeAgo'>): st
 
 export interface SessionExcerpt {
   heading: string | null
+  /** The branch the excerpt's bullets were told under (CLI stories only); the first branch told when notes come first */
+  branch: string | null
+  /** Who did the work the bullets tell, when they are one part's ("Claude Code (7e40d9)", "You") */
+  who: string | null
   bullets: string[]
 }
 
+/** The text of the bullets among these lines. */
+function bulletsOf(lines: StoryLine[]): string[] {
+  return lines.flatMap((line) => (line.kind === 'bullet' ? [line.text] : []))
+}
+
+/** The text of the last branch line among these, if any. */
+function lastBranchOf(lines: StoryLine[]): string | null {
+  const branches = lines.filter((line) => line.kind === 'branch')
+  return branches.at(-1)?.text ?? null
+}
+
+const isStructure = (line: StoryLine): boolean => line.kind === 'branch' || line.kind === 'label'
+
 /**
- * The session's heading and its first few bullets. Plain lines — `On <branch>:` groups, the closing activity line —
- * are skipped: a short excerpt reads better as outcomes alone.
+ * The session's heading and its first few bullets, and where they belong. A story told by who did the work gives the
+ * notes (the developer's, before any branch) when there are any, else the first part's bullets — one doer's, so the
+ * label above them is true — with the branch they were told under. A summary from the skill or an older CLI has no
+ * parts: its first bullets, as ever. Other plain lines (an older story's `On <branch>:` groups, the closing activity
+ * line) are skipped: a short excerpt reads better as outcomes alone.
  */
 export function sessionExcerpt(summary: string): SessionExcerpt {
-  const lines = summary.split('\n').map((line) => line.trim())
-  const headingLine = lines.find((line) => line.startsWith('## '))
-  const bullets = lines
-    .filter((line) => line.startsWith('- '))
-    .slice(0, MAX_EXCERPT_BULLETS)
-    .map((line) => line.slice(2))
-  return { heading: headingLine ? headingLine.slice(3) : null, bullets }
+  const lines = summary.split('\n').map(classifyStoryLine)
+  const heading = lines.find((line) => line.kind === 'heading')?.text ?? null
+  const firstPart = lines.findIndex((line) => line.kind === 'label')
+  if (firstPart === -1)
+    return { heading, branch: null, who: null, bullets: bulletsOf(lines).slice(0, MAX_EXCERPT_BULLETS) }
+
+  const notes = bulletsOf(lines.slice(0, lines.findIndex(isStructure)))
+  if (notes.length > 0) {
+    const firstBranch = lines.find((line) => line.kind === 'branch')?.text ?? null
+    return { heading, branch: firstBranch, who: null, bullets: notes.slice(0, MAX_EXCERPT_BULLETS) }
+  }
+  const afterPart = lines.slice(firstPart + 1)
+  const partEnd = afterPart.findIndex(isStructure)
+  return {
+    heading,
+    branch: lastBranchOf(lines.slice(0, firstPart)),
+    who: lines[firstPart].text,
+    bullets: bulletsOf(partEnd === -1 ? afterPart : afterPart.slice(0, partEnd)).slice(0, MAX_EXCERPT_BULLETS),
+  }
 }
 
 /** A `command:` link that opens the tab on this file's session. */
@@ -128,14 +165,30 @@ function commitsSection(file: FileDetails): string[] {
   return ['**Commits**', ...shown, ...(hiddenCount > 0 ? [`- and ${hiddenCount} more`] : [])]
 }
 
+/** Whether a heading like "api (main, feat/auth) — 1h" lists the branch among its parenthesised branches. */
+function headingNamesBranch(heading: string, branch: string): boolean {
+  const listed = heading.match(/\(([^)]*)\)/)?.[1] ?? ''
+  return listed.split(',').some((name) => name.trim() === branch)
+}
+
+/** "api · feat/auth": the heading with the branch after it, unless the heading (a skill's) already lists it. */
+function titleOf({ heading, branch }: Pick<SessionExcerpt, 'heading' | 'branch'>): string | null {
+  if (heading !== null && branch !== null && !headingNamesBranch(heading, branch)) {
+    return `${heading}${TITLE_SEPARATOR}${branch}`
+  }
+  return heading ?? branch
+}
+
 function sessionSection(summary: string | null): string[] {
   if (!summary) return []
-  const { heading, bullets } = sessionExcerpt(summary)
-  if (!heading && bullets.length === 0) return []
+  const excerpt = sessionExcerpt(summary)
+  const title = titleOf(excerpt)
+  if (!title && excerpt.bullets.length === 0) return []
   return [
     '**From the session**',
-    ...(heading ? [`*${escapeMarkdown(heading)}*`] : []),
-    ...bullets.map((bullet) => `- ${escapeMarkdown(bullet)}`),
+    ...(title ? [`*${escapeMarkdown(title)}*${excerpt.who ? LINE_BREAK : ''}`] : []),
+    ...(excerpt.who ? [escapeMarkdown(excerpt.who)] : []),
+    ...excerpt.bullets.map((bullet) => `- ${escapeMarkdown(bullet)}`),
   ]
 }
 

@@ -47,6 +47,17 @@ function session(overrides: Partial<SessionContext> = {}): SessionContext {
   }
 }
 
+const NEW_STORY = [
+  '## api',
+  '### feat/auth',
+  'Claude Code (7e40d9):',
+  '- Committed: fix: token refresh race (385100a)',
+  '- Changed src/auth.ts (+12 \u22123)',
+  '- Tests passing',
+  'You:',
+  '- Changed README.md (+4 \u22121)',
+].join('\n')
+
 const FILE_DETAILS = {
   path: FILE,
   relativePath: 'src/auth.ts',
@@ -69,6 +80,8 @@ suite('sessionExcerpt', () => {
   test('takes the heading and the first 3 bullets, skipping branch and activity lines', () => {
     assert.deepStrictEqual(sessionExcerpt(STORY_SUMMARY), {
       heading: 'api (main, feat/auth) — 1h 26m',
+      branch: null,
+      who: null,
       bullets: ['Note: blocked on staging creds', 'Committed: fix: token refresh race', 'Tests now passing'],
     })
   })
@@ -78,12 +91,88 @@ suite('sessionExcerpt', () => {
 
     assert.deepStrictEqual(sessionExcerpt(skillSummary), {
       heading: 'api (main) — 1h',
+      branch: null,
+      who: null,
       bullets: ['Fixed the token refresh race (a1b2c3d)', 'Added regression tests'],
     })
   })
 
   test('has no heading for text without one', () => {
-    assert.deepStrictEqual(sessionExcerpt('just a line'), { heading: null, bullets: [] })
+    assert.deepStrictEqual(sessionExcerpt('just a line'), { heading: null, branch: null, who: null, bullets: [] })
+  })
+})
+
+suite('sessionExcerpt: a story told by branch and by who did the work', () => {
+  test('takes the first part: its doer, the branch it was told under and its bullets', () => {
+    assert.deepStrictEqual(sessionExcerpt(NEW_STORY), {
+      heading: 'api',
+      branch: 'feat/auth',
+      who: 'Claude Code (7e40d9)',
+      bullets: ['Committed: fix: token refresh race (385100a)', 'Changed src/auth.ts (+12 \u22123)', 'Tests passing'],
+    })
+  })
+
+  test('never credits one part with the bullets of another', () => {
+    const story = '## api\n### main\nClaude Code (7e40d9):\n- Committed: x\nYou:\n- Tests passing\n- Tests failing'
+
+    assert.deepStrictEqual(sessionExcerpt(story).bullets, ['Committed: x'])
+  })
+
+  test('skips the topic bullet a branch leads with: it belongs to no part', () => {
+    const story = '## api\n### feat/WOR-9-x\n- WOR-9: add x\nYou:\n- Tests passing'
+
+    assert.deepStrictEqual(sessionExcerpt(story), {
+      heading: 'api',
+      branch: 'feat/WOR-9-x',
+      who: 'You',
+      bullets: ['Tests passing'],
+    })
+  })
+
+  test("tells the notes, and the first branch told, when a note comes first: they are not any part's", () => {
+    const story = '## api\n- Note: blocked on staging\n### feat/auth\nYou:\n- Tests passing'
+
+    assert.deepStrictEqual(sessionExcerpt(story), {
+      heading: 'api',
+      branch: 'feat/auth',
+      who: null,
+      bullets: ['Note: blocked on staging'],
+    })
+  })
+
+  test('has no branch for work on none', () => {
+    assert.strictEqual(sessionExcerpt('## api\nYou:\n- Tests passing').branch, null)
+  })
+
+  test('has no part for a quiet session', () => {
+    assert.deepStrictEqual(sessionExcerpt('## api\n- Explored and ran commands'), {
+      heading: 'api',
+      branch: null,
+      who: null,
+      bullets: ['Explored and ran commands'],
+    })
+  })
+
+  test('names an agent that sent no session id by its label, and reads a Windows line ending', () => {
+    const story = '## api\r\n### main\r\nClaude Code (3fa9c1):\r\n- Tests passing\r\n'
+
+    assert.deepStrictEqual(sessionExcerpt(story), {
+      heading: 'api',
+      branch: 'main',
+      who: 'Claude Code (3fa9c1)',
+      bullets: ['Tests passing'],
+    })
+  })
+
+  test('takes a skill summary as it always did: a `### ` line in it is no branch, "Next steps:" no doer', () => {
+    const story = '## api (main) \u2014 1h\n### Decisions\nNext steps:\n- Fixed the race\n- Added tests'
+
+    assert.deepStrictEqual(sessionExcerpt(story), {
+      heading: 'api (main) \u2014 1h',
+      branch: null,
+      who: null,
+      bullets: ['Fixed the race', 'Added tests'],
+    })
   })
 })
 
@@ -107,6 +196,49 @@ suite('showSessionLink', () => {
     assert.ok(link.startsWith('command:workscribe.showSession?'))
     const argument = decodeURIComponent(link.slice('command:workscribe.showSession?'.length))
     assert.deepStrictEqual(JSON.parse(argument), ['/a b/(c).ts'])
+  })
+})
+
+suite('tooltipMarkdown: a story told by branch and by who did the work', () => {
+  test('names the branch after the project, and the doer before the bullets', () => {
+    const markdown = tooltipMarkdown(session({ summary: NEW_STORY }), FILE)
+
+    assert.ok(
+      markdown.includes(
+        [
+          '**From the session**',
+          '*api \u00b7 feat/auth*  ',
+          'Claude Code \\(7e40d9\\)',
+          '- Committed: fix: token refresh race \\(385100a\\)',
+        ].join('\n'),
+      ),
+    )
+  })
+
+  test('adds no second branch to a heading that lists it, as a skill summary does', () => {
+    const markdown = tooltipMarkdown(session({ summary: '## api (main, dev) \u2014 1h\n- Fixed the race' }), FILE)
+
+    assert.ok(markdown.includes('*api \\(main, dev\\) \u2014 1h*'))
+    assert.ok(!markdown.includes('\u00b7 dev') && !markdown.includes('\u00b7 main'))
+  })
+
+  test('still names a branch that only appears inside another word of the heading', () => {
+    const markdown = tooltipMarkdown(session({ summary: '## developer-tools\n### dev\nYou:\n- Tests passing' }), FILE)
+
+    assert.ok(markdown.includes('*developer\\-tools \u00b7 dev*'))
+  })
+
+  test('shows a branch that holds markdown as text, never as a link or formatting', () => {
+    const markdown = tooltipMarkdown(session({ summary: '## api\n### [x](command:evil)\nYou:\n- ok' }), FILE)
+
+    assert.ok(markdown.includes('\\[x\\]\\(command:evil\\)'))
+  })
+
+  test("is unchanged for an older CLI's story", () => {
+    const markdown = tooltipMarkdown(session(), FILE)
+
+    assert.ok(markdown.includes('*api \\(main, feat/auth\\) \u2014 1h 26m*'))
+    assert.ok(!markdown.includes('\u00b7 feat/auth'))
   })
 })
 

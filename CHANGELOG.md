@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The branch and who did the work:** with a Workscribe CLI after 3.6.0, which tells a session by branch and then by
+  who did the work, the Workscribe tab shows each branch as a heading and each agent session or you (*Claude Code
+  (7e40d9)*, *You*) as a label above its bullets, and the status bar tooltip names the branch and who did the first
+  work it shows. A story from an older CLI looks as it did in 0.4.0. A summary saved by the agent skill does too, except
+  that in the tab a `### ` line in it is now a sub-heading.
+
 ## 0.4.0
 
 - **Line counts on saves:** with Workscribe CLI 3.3.0 or later, each save also tells the CLI how many lines it

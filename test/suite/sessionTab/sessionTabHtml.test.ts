@@ -60,8 +60,51 @@ suite('renderSummary', () => {
     )
   })
 
-  test('only `## ` lines are headings — `#tag`, `# Title` and `### x` stay text', () => {
-    assert.strictEqual(renderSummary('#tag\n# Title\n### x'), '<p>#tag</p>\n<p># Title</p>\n<p>### x</p>')
+  test('only `## ` and `### ` lines are headings — `#tag`, `# Title` and `#### x` stay text', () => {
+    assert.strictEqual(renderSummary('#tag\n# Title\n#### x'), '<p>#tag</p>\n<p># Title</p>\n<p>#### x</p>')
+  })
+
+  test('shows a `### ` branch line as a sub-heading and a part label as a bold line above its bullets', () => {
+    const story =
+      '## api\n### feat/auth\nClaude Code (7e40d9):\n- Committed: fix (385100a)\nYou:\n- Changed README.md (+4 \u22121)'
+
+    assert.strictEqual(
+      renderSummary(story),
+      [
+        '<h3>api</h3>',
+        '<h4>feat/auth</h4>',
+        '<p class="part"><strong>Claude Code (7e40d9)</strong></p>',
+        '<ul>',
+        '<li>Committed: fix (385100a)</li>',
+        '</ul>',
+        '<p class="part"><strong>You</strong></p>',
+        '<ul>',
+        '<li>Changed README.md (+4 \u22121)</li>',
+        '</ul>',
+      ].join('\n'),
+    )
+    assert.ok(!renderSummary(story).includes('###'))
+  })
+
+  test('shows an older story\'s "On <branch>:" line as it always did, and a skill summary too', () => {
+    assert.strictEqual(
+      renderSummary('On main:\n- Tests passing'),
+      '<p>On main:</p>\n<ul>\n<li>Tests passing</li>\n</ul>',
+    )
+    assert.strictEqual(renderSummary('Next steps:'), '<p>Next steps:</p>')
+    assert.strictEqual(
+      renderSummary('## api (main) \u2014 1h\n- Fixed the race (a1b2c3d)'),
+      '<h3>api (main) \u2014 1h</h3>\n<ul>\n<li>Fixed the race (a1b2c3d)</li>\n</ul>',
+    )
+  })
+
+  test('escapes a branch or a label that holds markup', () => {
+    const html = renderSummary('### <script>alert(1)</script>\nYou:\n- <img src=x onerror=alert(1)>')
+
+    assert.ok(!html.includes('<script'))
+    assert.ok(!html.includes('<img'))
+    assert.ok(html.includes('&lt;script&gt;'))
+    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'))
   })
 
   test('renders code spans, escaped', () => {
