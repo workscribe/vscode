@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **The branch and who did the work:** with a Workscribe CLI after 3.6.0, which tells a session by branch and then by
   who did the work, the Workscribe tab shows each branch as a heading and each agent session or you (*Claude Code
