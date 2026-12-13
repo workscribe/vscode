@@ -165,9 +165,13 @@ function commitsSection(file: FileDetails): string[] {
   return ['**Commits**', ...shown, ...(hiddenCount > 0 ? [`- and ${hiddenCount} more`] : [])]
 }
 
-/** Whether a heading like "api (main, feat/auth) — 1h" lists the branch among its parenthesised branches. */
+// A skill's heading lists branches in parentheses and ends with a duration: "api (main, dev) — 1h". The CLI's heading
+// ends with its languages and kind instead: "api (TypeScript, CLI)", which are labels, never branches.
+const SKILL_BRANCH_LIST = /\(([^)]*)\)\s+—\s/
+
+/** Whether a skill's heading like "api (main, feat/auth) — 1h" lists the branch among its parenthesised branches. */
 function headingNamesBranch(heading: string, branch: string): boolean {
-  const listed = heading.match(/\(([^)]*)\)/)?.[1] ?? ''
+  const listed = heading.match(SKILL_BRANCH_LIST)?.[1] ?? ''
   return listed.split(',').some((name) => name.trim() === branch)
 }
 

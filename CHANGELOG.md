@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A heading's languages and kind are no longer read as branches:** with a CLI that puts them in a project's heading
+  (`## workscribe/cli (TypeScript, CLI)`), the status bar tooltip still names the branch when it matches one of them.
+  Only a skill heading that lists branches and ends with a duration (`## api (main, dev) — 1h`) is read as a branch list.
+
 ## 0.5.0
 
 - **The branch and who did the work:** with a Workscribe CLI after 3.6.0, which tells a session by branch and then by
