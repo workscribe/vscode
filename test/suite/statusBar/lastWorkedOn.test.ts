@@ -453,3 +453,11 @@ suite('tooltipMarkdown: who changed the file', () => {
     assert.ok(!markdown.includes('What the agent said'))
   })
 })
+
+suite('tooltipMarkdown: a saved agent summary', () => {
+  test('is unchanged by it: the tooltip tells the template', () => {
+    const saved = session({ agentSummary: '## api\n- A line only the agent wrote' })
+
+    assert.strictEqual(tooltipMarkdown(saved, FILE), tooltipMarkdown(session(), FILE))
+  })
+})
