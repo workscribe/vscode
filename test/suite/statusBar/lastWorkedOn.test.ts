@@ -222,6 +222,31 @@ suite('tooltipMarkdown: a story told by branch and by who did the work', () => {
     assert.ok(!markdown.includes('\u00b7 dev') && !markdown.includes('\u00b7 main'))
   })
 
+  test("adds the branch to a heading whose parentheses are the CLI's languages and kind", () => {
+    const markdown = tooltipMarkdown(
+      session({ summary: '## api (TypeScript, CLI)\n### CLI\nYou:\n- Tests passing' }),
+      FILE,
+    )
+
+    assert.ok(markdown.includes('*api \\(TypeScript, CLI\\) \u00b7 CLI*'))
+  })
+
+  test('adds the branch to a heading whose parentheses are one language that is also the branch', () => {
+    const markdown = tooltipMarkdown(session({ summary: '## api (Python)\n### Python\nYou:\n- Tests passing' }), FILE)
+
+    assert.ok(markdown.includes('*api \\(Python\\) \u00b7 Python*'))
+  })
+
+  test('adds no second branch to a skill heading that lists it with a duration, even over a story layout', () => {
+    const markdown = tooltipMarkdown(
+      session({ summary: '## api (feat/auth, main) \u2014 1h\n### main\nYou:\n- ok' }),
+      FILE,
+    )
+
+    assert.ok(markdown.includes('*api \\(feat/auth, main\\) \u2014 1h*'))
+    assert.ok(!markdown.includes('\u00b7 main'))
+  })
+
   test('still names a branch that only appears inside another word of the heading', () => {
     const markdown = tooltipMarkdown(session({ summary: '## developer-tools\n### dev\nYou:\n- Tests passing' }), FILE)
 
