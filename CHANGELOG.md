@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - **The agent's summary in the tab:** with a Workscribe CLI after 4.0.0, which keeps the summary the agent skill saved
   apart from Workscribe's own (`agentSummary` in `context --json`), the Workscribe tab shows it in its own section, *Written by your
