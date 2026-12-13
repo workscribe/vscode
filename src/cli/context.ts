@@ -66,7 +66,10 @@ export interface SessionContext {
   durationMinutes: number
   branch: string | null
   eventCount: number
+  /** The template's story of the thread. Before `schemaVersion` 2 it was the saved agent summary when there was one */
   summary: string | null
+  /** A CLI after 4.0.0 (`schemaVersion` 2): the summary the agent skill saved for the thread; absent from an older CLI */
+  agentSummary?: string | null
   /** CLI 2.1+, with --file only */
   file?: FileDetails | null
   /** CLI 3.0+: the `context` document's version */
@@ -129,6 +132,12 @@ export function threadOf(session: SessionContext): ThreadView | null {
   if (typeof activeMinutes !== 'number') return null
   const alongside = Array.isArray(session.alongside) ? session.alongside.filter(isAlongsideThread) : []
   return { activeMinutes, alongside }
+}
+
+/** The agent's saved summary when there is one to show: nothing from an older CLI, a null, or text with no words in it. */
+export function agentSummaryOf(session: Pick<SessionContext, 'agentSummary'>): string | null {
+  const { agentSummary } = session
+  return typeof agentSummary === 'string' && agentSummary.trim() !== '' ? agentSummary : null
 }
 
 type Fields = Record<string, unknown>

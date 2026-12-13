@@ -320,3 +320,76 @@ suite('sessionTabHtml: who changed the file', () => {
     assert.ok(!html.includes('<script'))
   })
 })
+
+suite('sessionTabHtml: the agent summary', () => {
+  const pageWith = (extra: Partial<SessionContext>) =>
+    page({ kind: 'session', session: session(extra), filePath: '/Users/dev/api/README.md' })
+  const SavedSummary = '## acme/api (main) \u2014 1h\n- Fixed the token refresh race'
+
+  test('shows a saved summary in its own section, labelled as the coding agent’s', () => {
+    const html = pageWith({ agentSummary: SavedSummary })
+
+    assert.ok(html.includes('<p class="agent-summary-label">Written by your coding agent</p>'))
+    assert.ok(html.includes('<li>Fixed the token refresh race</li>'))
+  })
+
+  test('puts the agent section after the template section', () => {
+    const html = pageWith({ agentSummary: SavedSummary })
+
+    assert.ok(html.indexOf('<section class="summary">') < html.indexOf('<section class="agent-summary">'))
+  })
+
+  test('still shows the template beside a saved summary', () => {
+    const html = pageWith({ agentSummary: SavedSummary })
+
+    assert.ok(html.includes('<li>Fixed the token refresh race (a1b2c3d)</li>'))
+  })
+
+  test('never shows the template under the agent label', () => {
+    const html = pageWith({ agentSummary: SavedSummary })
+    const agentSection = html.slice(html.indexOf('<section class="agent-summary">'))
+
+    assert.ok(!agentSection.includes('a1b2c3d'))
+  })
+
+  test('is exactly as before when none is saved', () => {
+    const before = pageWith({})
+
+    assert.strictEqual(pageWith({ agentSummary: null }), before)
+    assert.ok(!before.includes('<section class="agent-summary">'))
+  })
+
+  test('is exactly as before when the saved text has no words in it', () => {
+    assert.strictEqual(pageWith({ agentSummary: '  ' }), pageWith({}))
+  })
+
+  test('shows a schemaVersion 2 answer with a saved summary', () => {
+    assert.ok(pageWith({ schemaVersion: 2, agentSummary: SavedSummary }).includes('Written by your coding agent'))
+  })
+
+  test('shows a schemaVersion 1 answer, which has no agent summary, as before', () => {
+    const olderCli = pageWith({ schemaVersion: 1 })
+
+    assert.ok(olderCli.includes('<li>Fixed the token refresh race (a1b2c3d)</li>'))
+    assert.ok(!olderCli.includes('<section class="agent-summary">'))
+  })
+
+  test('shows the agent section without "No summary yet." when only the agent has a summary', () => {
+    const onlyAgent = pageWith({ summary: null, agentSummary: SavedSummary })
+
+    assert.ok(onlyAgent.includes('Written by your coding agent'))
+    assert.ok(!onlyAgent.includes('No summary yet.'))
+  })
+
+  test('says "No summary yet." when neither has a summary', () => {
+    assert.ok(pageWith({ summary: null, agentSummary: null }).includes('No summary yet.'))
+  })
+
+  test('escapes the agent text like any summary', () => {
+    const html = pageWith({ agentSummary: '## <img src=x onerror=alert(1)>\n- <script>bad()</script>' })
+
+    assert.ok(!html.includes('<img'))
+    assert.ok(!html.includes('<script>bad'))
+    assert.ok(html.includes('&lt;script&gt;bad()&lt;/script&gt;'))
+  })
+})

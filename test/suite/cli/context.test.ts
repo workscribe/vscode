@@ -1,6 +1,12 @@
 import * as assert from 'node:assert'
 import type { FileDetails, SessionContext } from '../../../src/cli/context'
-import { fileChangesOf, LAST_WORKED_ON_THRESHOLD_MS, shouldSurface, threadOf } from '../../../src/cli/context'
+import {
+  agentSummaryOf,
+  fileChangesOf,
+  LAST_WORKED_ON_THRESHOLD_MS,
+  shouldSurface,
+  threadOf,
+} from '../../../src/cli/context'
 import {
   CLI_ALONGSIDE,
   FILE_AGENT_NO_RECAP,
@@ -186,5 +192,29 @@ suite('fileChangesOf', () => {
     } as unknown as FileDetails
 
     assert.deepStrictEqual(fileChangesOf(file)?.changedBy, [])
+  })
+})
+
+suite('agentSummaryOf', () => {
+  test('is the saved summary, as the CLI wrote it', () => {
+    assert.strictEqual(agentSummaryOf({ agentSummary: '## api\n- Fixed the race' }), '## api\n- Fixed the race')
+  })
+
+  test('is null from a CLI that sends none', () => {
+    assert.strictEqual(agentSummaryOf({}), null)
+  })
+
+  test('is null when none is saved', () => {
+    assert.strictEqual(agentSummaryOf({ agentSummary: null }), null)
+  })
+
+  test('is null for text with no words in it', () => {
+    assert.strictEqual(agentSummaryOf({ agentSummary: '  \n ' }), null)
+  })
+
+  test('is null for a value that is not text', () => {
+    const notText: Partial<SessionContext> = JSON.parse('{ "agentSummary": 7 }')
+
+    assert.strictEqual(agentSummaryOf(notText), null)
   })
 })

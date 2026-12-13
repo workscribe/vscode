@@ -6,6 +6,7 @@
 import path from 'node:path'
 import {
   type AlongsideThread,
+  agentSummaryOf,
   type FileChangedBy,
   type FileChanges,
   fileChangesOf,
@@ -150,6 +151,24 @@ function renderChanges(changes: FileChanges | null): string[] {
   ]
 }
 
+/** The template's summary as a section; nothing without one. */
+function renderTemplateSummary(summary: string | null): string[] {
+  return summary ? [`<section class="summary">${renderSummary(summary)}</section>`] : []
+}
+
+const AGENT_SUMMARY_LABEL = 'Written by your coding agent'
+
+/** The summary the agent skill saved, apart from the template's and labelled as the agent's; nothing without one. */
+function renderAgentSummary(agentSummary: string | null): string[] {
+  if (agentSummary === null) return []
+  return [
+    '<section class="agent-summary">',
+    `<p class="agent-summary-label">${AGENT_SUMMARY_LABEL}</p>`,
+    renderSummary(agentSummary),
+    '</section>',
+  ]
+}
+
 function renderSessionBody(session: SessionContext, filePath: string): string {
   const thread = threadOf(session)
   const facts = [
@@ -159,15 +178,14 @@ function renderSessionBody(session: SessionContext, filePath: string): string {
     session.branch ? `on ${session.branch}` : null,
     `${session.eventCount} event${session.eventCount === 1 ? '' : 's'}`,
   ].filter((fact): fact is string => fact !== null)
+  const summaries = [...renderTemplateSummary(session.summary), ...renderAgentSummary(agentSummaryOf(session))]
   return [
     '<header>',
     `<h2>${escapeHtml(session.repoName ?? 'This session')}</h2>`,
     `<p class="facts">${facts.map(escapeHtml).join(' · ')}</p>`,
     `<p class="subtitle">Last worked on with <code>${escapeHtml(describeFile(session, filePath))}</code></p>`,
     '</header>',
-    session.summary
-      ? `<section class="summary">${renderSummary(session.summary)}</section>`
-      : renderMessage('No summary yet.'),
+    ...(summaries.length > 0 ? summaries : [renderMessage('No summary yet.')]),
     ...renderChanges(session.file ? fileChangesOf(session.file) : null),
     ...renderAlongside(thread?.alongside ?? []),
   ].join('\n')
@@ -217,6 +235,8 @@ h2 { font-size: 1.15em; margin: 12px 0 2px; }
 h3 { font-size: 1em; margin: 12px 0 4px; }
 h4 { font-size: 1em; margin: 10px 0 2px; color: var(--vscode-descriptionForeground); }
 .part { margin: 6px 0 0; }
+.agent-summary { margin-top: 16px; }
+.agent-summary-label { margin: 0 0 4px; color: var(--vscode-descriptionForeground); font-weight: 600; }
 .facts, .subtitle, .message { color: var(--vscode-descriptionForeground); margin: 2px 0; }
 .message { margin-top: 12px; }
 ul { margin: 4px 0; padding-left: 20px; }
