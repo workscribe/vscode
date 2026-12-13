@@ -93,7 +93,7 @@
     "test": "vscode-test",
     "package": "vsce package",
     "prepare": "husky",
-    "release": "bash -c 'set -e; VERSION=$(node -p \"require(\\\"./package.json\\\").version\"); git switch main && git pull origin main && git tag \"v$VERSION\" && git push origin \"v$VERSION\"'"
+    "release": "bash scripts/release.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.10",
