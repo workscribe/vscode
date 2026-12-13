@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 - **A heading's languages and kind are no longer read as branches:** with a CLI that puts them in a project's heading
   (`## workscribe/cli (TypeScript, CLI)`), the status bar tooltip still names the branch when it matches one of them.
